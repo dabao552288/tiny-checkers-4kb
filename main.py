@@ -47,7 +47,7 @@ def M(st,w):
     r.append(((li-s,li),(nw,nk,nb,nq)))
  return r
 def TB(kg):
- return[[sum(300 if kg else 100+y*7+(8 if 2<=x<=5 and 2<=y<=5 else 0)for x in range(8)if b>>x&1)for b in range(256)]for y in range(8)]
+ return[[sum(170 if kg else 100+y*7+(8 if 2<=x<=5 and 2<=y<=5 else 0)for x in range(8)if b>>x&1)for b in range(256)]for y in range(8)]
 MT,KT=TB(0),TB(1)
 def E(st):
  W,K,B,Q=st;s=0
@@ -79,50 +79,26 @@ def choose(st,w):
  while 1:
   N=0;m=Q(st,w,d,-10**9,10**9)[1]
   if m:best=m
-  if N>24000 or d>=16:return best
+  if N>3000 or d>=16:return best
   d+=1
 def nt(p):return''.join('abcdefgh'[i%8]+str(i//8+1)for i in p)
-def req(url,data=None):
- r=U.Request(url,data=json.dumps(data).encode()if data is not None else None,headers={'Content-Type':'application/json'})
- with U.urlopen(r,timeout=30)as x:
-  t=x.read().decode()
-  try:return json.loads(t)
-  except:return t
-def find(o,ks):
- if isinstance(o,dict):
-  for k in ks:
-   if k in o:return o[k]
-  for v in o.values():
-   r=find(v,ks)
-   if r is not None:return r
- if isinstance(o,list):
-  for v in o:
-   r=find(v,ks)
-   if r is not None:return r
-def main():
- base=os.environ.get('MAKEFUN_ENV_URL','').rstrip('/')
- if not base:print(nt(choose((0x55aa55,0,0xaa55aa0000000000,0),1)));return
- for _ in range(999):
-  data=None
-  for path in('/game','/state','/work','/'):
-   try:data=req(base+path);break
-   except:pass
-  if data is None or isinstance(data,dict)and(data.get('done')):return
-  hist=find(data,['moves','history','plies'])or[]
-  st=(0x55aa55,0,0xaa55aa0000000000,0);w=1;ok=1
-  if isinstance(hist,list):
-   for mv in hist:
-    if isinstance(mv,dict):mv=mv.get('move')or mv.get('nt')or''
-    ns=dict((nt(p),s)for p,s in M(st,w)).get(str(mv).replace('-','').replace('x','').lower())
-    if ns is None:ok=0;break
-    st=ns;w=not w
-  color=find(data,['color','side','you','turn'])
-  ow=w
-  if isinstance(color,str):ow=color.lower()in('white','w','first','1')
-  if not(ok and w==ow):continue
-  mv=nt(choose(st,w))
-  for path in('/move','/game/move','/work','/'):
-   try:req(base+path,{'move':mv});break
-   except:pass
-  else:return
-main()
+base=os.environ.get('MAKEFUN_ENV_URL','').rstrip('/')
+def req(path,data):
+ r=U.Request(base+path,data=json.dumps(data).encode(),headers={'Content-Type':'application/json'})
+ with U.urlopen(r,timeout=30)as x:return json.load(x)
+if not base:print(nt(choose((0x55aa55,0,0xaa55aa0000000000,0),1)))
+else:
+ g=req('/game',{})
+ while g.get('status')!='done':
+  while g.get('status')=='your_move':
+   legal=g['legal_moves']
+   if len(legal)==1:mv=legal[0]
+   else:
+    pos=g['position'].split();st=[0,0,0,0]
+    for i,ch in enumerate(pos[0]):
+     r=i//4;f=(i%4)*2+r%2
+     if ch in'bBwW':st['bBwW'.index(ch)]|=1<<(r*8+f)
+    mv=nt(choose(tuple(st),pos[1]=='b'))
+    if mv not in legal:mv=legal[0]
+   g=req('/move',{'game':g['game'],'move':mv})
+  g=req('/game',{})
